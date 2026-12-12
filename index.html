@@ -617,8 +617,20 @@
     window.updateRemaining = function () {
       const total = Number(document.getElementById('cartTotal').textContent) || 0;
       const paid = Number(document.getElementById('paidAmount').value) || 0;
-      const rem = Math.max(0, total - paid);
-      document.getElementById('remainingAmount').textContent = rem + ' ج.م';
+      const remBox = document.getElementById('remainingAmount');
+      const labelEl = remBox.previousElementSibling;
+
+      if (paid > total) {
+        const credit = paid - total;
+        if (labelEl) labelEl.textContent = 'متبقي للعميل (زيادة):';
+        remBox.textContent = credit + ' ج.م';
+        remBox.className = 'text-emerald-600 font-extrabold';
+      } else {
+        const due = total - paid;
+        if (labelEl) labelEl.textContent = 'المتبقي على العميل:';
+        remBox.textContent = due + ' ج.م';
+        remBox.className = due > 0 ? 'text-red-600 font-extrabold' : 'text-gray-600 font-bold';
+      }
     };
 
     window.saveInvoice = function () {
@@ -628,7 +640,7 @@
 
       const total = Number(document.getElementById('cartTotal').textContent) || 0;
       const paid = Number(document.getElementById('paidAmount').value) || 0;
-      const remaining = Math.max(0, total - paid);
+      const remaining = total - paid;
 
       const invoiceData = {
         id: editingInvoiceId || Date.now().toString(),
@@ -691,7 +703,10 @@
       const inv = state.invoices.find(x => x.id === id);
       if (!inv) return;
       const lines = inv.items.map(i => `- ${i.name} (${i.qty} × ${i.price}) = ${i.qty * i.price} ج.م`).join('\n');
-      const text = `🧾 فاتورة باسم: ${inv.customerName}\n📅 التاريخ: ${inv.date}\n${lines}\n💰 الإجمالي: ${inv.total} ج.م\n✅ المدفوع: ${inv.paid} ج.م\n⏳ المتبقي: ${inv.remaining} ج.م`;
+      const statusLine = inv.remaining < 0
+        ? `🔄 متبقي للعميل: ${Math.abs(inv.remaining)} ج.م`
+        : `⏳ المتبقي عليه: ${inv.remaining} ج.م`;
+      const text = `🧾 فاتورة باسم: ${inv.customerName}\n📅 التاريخ: ${inv.date}\n${lines}\n💰 الإجمالي: ${inv.total} ج.م\n✅ المدفوع: ${inv.paid} ج.م\n${statusLine}`;
       navigator.clipboard.writeText(text);
       alert('تم نسخ ملخص الفاتورة لإرساله على واتساب!');
     };
@@ -717,8 +732,20 @@
               <h4 class="font-extrabold text-gray-900">👤 ${inv.customerName}</h4>
               <p class="text-xs text-gray-500">${inv.customerPhone || 'بدون رقم'} • ${inv.date}</p>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${inv.remaining > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}">
-              ${inv.remaining > 0 ? 'متبقي: ' + inv.remaining + ' ج.م' : 'خالص'}
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+              inv.remaining < 0
+                ? 'bg-emerald-50 text-emerald-700'
+                : inv.remaining > 0
+                ? 'bg-red-50 text-red-600'
+                : 'bg-gray-100 text-gray-700'
+            }">
+              ${
+                inv.remaining < 0
+                  ? 'متبقي للعميل: ' + Math.abs(inv.remaining) + ' ج.م'
+                  : inv.remaining > 0
+                  ? 'متبقي عليه: ' + inv.remaining + ' ج.م'
+                  : 'خالص'
+              }
             </span>
           </div>
 
