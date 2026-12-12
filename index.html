@@ -338,8 +338,9 @@
         onValue(ref(db, 'photoShopData'), (snapshot) => {
           const cloudData = snapshot.val();
           if (cloudData) {
-            if (cloudData.products) state.products = cloudData.products;
-            if (cloudData.invoices) state.invoices = cloudData.invoices;
+            if (Array.isArray(cloudData.products)) state.products = cloudData.products;
+            if (Array.isArray(cloudData.invoices)) state.invoices = cloudData.invoices;
+            else if (cloudData && 'invoices' in cloudData && !cloudData.invoices) state.invoices = [];
             if (cloudData.passwords) state.passwords = cloudData.passwords;
             saveLocal();
             renderProducts();
@@ -366,6 +367,13 @@
           invoices: state.invoices,
           passwords: state.passwords
         });
+      }
+    }
+
+    function syncInvoicesOnly() {
+      saveLocal();
+      if (db) {
+        set(ref(db, 'photoShopData/invoices'), state.invoices);
       }
     }
 
@@ -663,7 +671,7 @@
         alert('تم حفظ الفاتورة باسم العميل بنجاح!');
       }
 
-      syncAll();
+      syncInvoicesOnly();
       clearCart();
       renderInvoices();
     };
@@ -695,7 +703,10 @@
     window.deleteInvoice = function (id) {
       if (!confirm('حذف هذه الفاتورة نهائياً؟')) return;
       state.invoices = state.invoices.filter(x => x.id !== id);
-      syncAll();
+      if (editingInvoiceId === id) {
+        clearCart();
+      }
+      syncInvoicesOnly();
       renderInvoices();
     };
 
