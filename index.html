@@ -183,8 +183,6 @@
   messagingSenderId: "588964780455",
   appId: "1:588964780455:web:a58944e91a47cb971fbe82",
   measurementId: "G-VL3QRSNGW5"
-};
-
 };' class="w-full p-3 border border-gray-300 rounded-xl font-mono text-xs text-left" dir="ltr"></textarea>
           <div class="flex flex-wrap gap-2">
             <button onclick="saveFirebaseConfig()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold">
@@ -270,6 +268,17 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCwAunnHFk8zb4QWQIjDUJKZ7lMxsxr_qk",
+      authDomain: "website-d2b66.firebaseapp.com",
+      databaseURL: "https://website-d2b66-default-rtdb.firebaseio.com",
+      projectId: "website-d2b66",
+      storageBucket: "website-d2b66.firebasestorage.app",
+      messagingSenderId: "588964780455",
+      appId: "1:588964780455:web:a58944e91a47cb971fbe82",
+      measurementId: "G-VL3QRSNGW5"
+    };
+
     // الحالة الافتراضية
     let state = {
       products: JSON.parse(localStorage.getItem('ps_products')) || [
@@ -287,12 +296,41 @@
     let tempImageBase64 = '';
     let db = null;
 
-    // تهيئة Firebase إن وجد
+    function parseConfigText(rawText) {
+      if (!rawText) return null;
+      const cleaned = rawText
+        .replace(/const\s+firebaseConfig\s*=\s*/i, '')
+        .replace(/;\s*$/, '')
+        .replace(/([a-zA-Z0-9_]+)\s*:/g, '"$1":')
+        .replace(/'/g, '"')
+        .replace(/,\s*}/g, '}');
+      return JSON.parse(cleaned);
+    }
+
+    // تهيئة Firebase إن وجد أو استخدام الإعدادات الافتراضية
     function initFirebase() {
       const savedConfig = localStorage.getItem('ps_firebase_config');
-      if (!savedConfig) return;
+      let config = null;
+
+      if (savedConfig) {
+        try {
+          config = JSON.parse(savedConfig);
+        } catch (e) {
+          try {
+            config = parseConfigText(savedConfig);
+          } catch (e2) {
+            config = null;
+          }
+        }
+      }
+
+      if (!config && typeof DEFAULT_FIREBASE_CONFIG !== 'undefined') {
+        config = DEFAULT_FIREBASE_CONFIG;
+      }
+
+      if (!config) return;
+
       try {
-        const config = JSON.parse(savedConfig);
         const app = initializeApp(config);
         db = getDatabase(app);
         document.getElementById('syncStatus').innerHTML = '<span class="text-emerald-600 font-bold">● متصل بالمزامنة السحابية</span>';
@@ -693,44 +731,49 @@
           <div class="pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="font-extrabold text-blue-700 text-sm">الإجمالي: ${inv.total} ج.م (مدفوع: ${inv.paid})</div>
             <div class="flex gap-1.5">
-              <button onclick="editInvoice('${inv.id}')" class="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg font-bold">✏️ تعديل</button>
-              <button onclick="copyInvoiceText('${inv.id}')" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg font-bold">📋 نسخ</button>
-              ${currentRole === 'admin' ? `<button onclick="deleteInvoice('${inv.id}')" class="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg font-bold">حذف</button>` : ''}
+              <button onclick="editInvoice('${inv.id}')" class="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg font-bold">تعديل</button>
+              <button onclick="copyInvoiceText('${inv.id}')" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg font-bold">نسخ</button>
+              <button onclick="deleteInvoice('${inv.id}')" class="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg font-bold">حذف</button>
             </div>
           </div>
         </div>
       `).join('');
     };
 
-    // الإعدادات والمزامنة
+    // إعدادات Firebase وكلمات المرور
     window.saveFirebaseConfig = function () {
-      let raw = document.getElementById('firebaseConfigInput').value.trim();
-      if (!raw) return;
+      const raw = document.getElementById('firebaseConfigInput').value.trim();
+      if (!raw) {
+        alert('يرجى لصق إعدادات Firebase أولاً');
+        return;
+      }
       try {
-        // استخراج كائن JSON حتى لو تم لصق const firebaseConfig = {...};
-        const match = raw.match(/\{[\s\S]*\}/);
-        if (!match) throw new Error('صيغة غير صحيحة');
-        const obj = Function('"use strict";return (' + match[0] + ')')();
-        if (!obj.apiKey || !obj.databaseURL) throw new Error('تأكد من وجود apiKey و databaseURL');
-        localStorage.setItem('ps_firebase_config', JSON.stringify(obj));
-        alert('تم حفظ إعدادات المزامنة! سيتم إعادة تحميل الصفحة لتفعيل الاتصال.');
-        location.reload();
+        const parsed = parseConfigText(raw);
+        localStorage.setItem('ps_firebase_config', JSON.stringify(parsed));
+        initFirebase();
+        syncAll();
+        alert('تم حفظ إعدادات المزامنة السحابية وتفعيلها بنجاح!');
       } catch (e) {
-        alert('تأكد من لصق كود firebaseConfig بشكل صحيح وكامل (يحتوي على apiKey و databaseURL).');
+        alert('صيغة إعدادات Firebase غير صحيحة، تأكد من لصق الكود بشكل سليم');
       }
     };
 
     window.clearFirebaseConfig = function () {
       localStorage.removeItem('ps_firebase_config');
-      alert('تم فصل المزامنة السحابية.');
-      location.reload();
+      db = null;
+      document.getElementById('firebaseConfigInput').value = '';
+      document.getElementById('syncStatus').innerHTML = '<span class="text-gray-500">● حفظ محلي</span>';
+      alert('تم فصل المزامنة السحابية');
     };
 
     window.savePasswords = function () {
-      const a = document.getElementById('newAdminPass').value.trim();
-      const s = document.getElementById('newSellerPass').value.trim();
-      if (!a || !s) { alert('لا يمكن ترك كلمة المرور فارغة'); return; }
-      state.passwords = { admin: a, seller: s };
+      const adminPass = document.getElementById('newAdminPass').value.trim();
+      const sellerPass = document.getElementById('newSellerPass').value.trim();
+      if (!adminPass || !sellerPass) {
+        alert('يرجى إدخال كلمة مرور المدير والبائع');
+        return;
+      }
+      state.passwords = { admin: adminPass, seller: sellerPass };
       syncAll();
       alert('تم تحديث كلمات المرور بنجاح!');
     };
