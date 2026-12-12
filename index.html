@@ -347,8 +347,7 @@
           const cloudData = snapshot.val();
           if (cloudData) {
             if (Array.isArray(cloudData.products)) state.products = cloudData.products;
-            if (Array.isArray(cloudData.invoices)) state.invoices = cloudData.invoices;
-            else if ('invoices' in cloudData && !cloudData.invoices) state.invoices = [];
+            state.invoices = Array.isArray(cloudData.invoices) ? cloudData.invoices : [];
             if (cloudData.passwords) state.passwords = cloudData.passwords;
             saveLocal();
             renderProducts();
@@ -379,6 +378,7 @@
     }
 
     function syncInvoicesOnly() {
+      state.invoices = Array.isArray(state.invoices) ? state.invoices : [];
       saveLocal();
       if (db) {
         set(ref(db, 'photoShopData/invoices'), state.invoices);
