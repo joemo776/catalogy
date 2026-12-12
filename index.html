@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>كتالوج وفواتير منتجات التصوير</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+    body { font-family: 'Cairo', sans-serif; background-color: #f3f4f6; }
+    .tab-active { background-color: #2563eb; color: #fff; }
+  </style>
+</head>
+<body class="text-gray-800">
+
+  <!-- شاشة تسجيل الدخول -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-md text-center">
+      <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl font-bold">
+        🖼️
+      </div>
+      <h1 class="text-2xl font-extrabold text-gray-900 mb-1">كتالوج وفواتير التصوير</h1>
+      <p class="text-sm text-gray-500 mb-6">أدخل كلمة المرور الخاصة بالمدير أو البائع للدخول</p>
+
+      <input id="passwordInput" type="password" placeholder="أدخل كلمة المرور..."
+        class="w-full px-4 py-3 border border-gray-300 rounded-xl text-center text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 mb-3"
+        onkeydown="if(event.key==='Enter') handleLogin()" />
+
+      <button onclick="handleLogin()"
+        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition shadow-md">
+        دخول النظام
+      </button>
+
+      <p id="loginError" class="text-red-600 text-sm mt-3 hidden">كلمة المرور غير صحيحة! حاول مرة أخرى.</p>
+      <div class="mt-5 pt-4 border-t text-xs text-gray-400">
+        الافتراضي: المدير <span class="font-bold text-gray-600">admin123</span> | البائع <span class="font-bold text-gray-600">sell123</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- التطبيق الرئيسي -->
+  <div id="appScreen" class="hidden min-h-screen flex flex-col">
+    <!-- الشريط العلوي -->
+    <header class="bg-white shadow-sm sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🖼️</span>
+          <div>
+            <h2 class="font-extrabold text-lg leading-tight">معرض منتجات التصوير</h2>
+            <div class="flex items-center gap-2 text-xs">
+              <span id="roleBadge" class="px-2 py-0.5 rounded-full font-bold bg-blue-100 text-blue-700"></span>
+              <span id="syncStatus" class="text-gray-500">● حفظ محلي</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="logout()" class="px-3 py-1.5 text-sm bg-red-50 text-red-600 hover:bg-red-100 rounded-lg font-bold">
+            خروج
+          </button>
+        </div>
+      </div>
+
+      <!-- التبويبات -->
+      <div class="max-w-7xl mx-auto px-4 pb-2 flex gap-2 overflow-x-auto">
+        <button id="tab-catalog" onclick="switchTab('catalog')" class="tab-active px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition">
+          📦 الكتالوج والبيع
+        </button>
+        <button id="tab-invoices" onclick="switchTab('invoices')" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition">
+          🧾 سجل الفواتير (<span id="invoicesCount">0</span>)
+        </button>
+        <button id="tab-settings" onclick="switchTab('settings')" class="admin-only hidden bg-gray-100 text-gray-700 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition">
+          ⚙️ الإعدادات والمزامنة
+        </button>
+      </div>
+    </header>
+
+    <!-- المحتوى -->
+    <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1">
+
+      <!-- 1. تبويب الكتالوج والبيع -->
+      <div id="view-catalog" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- قسم المنتجات -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
+            <input id="searchInput" type="text" placeholder="ابحث باسم المنتج أو المقاس..."
+              oninput="renderProducts()"
+              class="flex-1 min-w-[200px] px-4 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+            <select id="categoryFilter" onchange="renderProducts()"
+              class="px-3 py-2 border border-gray-200 rounded-xl bg-white focus:outline-none">
+              <option value="all">كل الأقسام</option>
+              <option value="براويز">براويز</option>
+              <option value="تابلوهات خشب">تابلوهات خشب</option>
+              <option value="ألبومات">ألبومات</option>
+              <option value="أخرى">أخرى</option>
+            </select>
+
+            <button onclick="openProductModal()" class="admin-only hidden bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm">
+              + إضافة منتج
+            </button>
+          </div>
+
+          <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- قسم سلة الفاتورة -->
+        <div class="lg:col-span-1">
+          <div class="bg-white p-4 rounded-2xl shadow-sm sticky top-28 border border-gray-100">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b">
+              <h3 id="cartTitle" class="font-extrabold text-lg text-gray-900">🛒 فاتورة جديدة</h3>
+              <button onclick="clearCart()" class="text-xs text-red-500 hover:underline font-bold">تفريغ السلة</button>
+            </div>
+
+            <div id="editingBanner" class="hidden mb-3 p-2.5 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-800 flex items-center justify-between">
+              <span>✏️ جاري تعديل فاتورة محفوظة</span>
+              <button onclick="cancelEditInvoice()" class="underline font-bold text-red-600">إلغاء التعديل</button>
+            </div>
+
+            <div id="cartItems" class="space-y-2 max-h-64 overflow-y-auto mb-4">
+              <p class="text-center text-gray-400 text-sm py-6">اختر منتجات من الكتالوج لإضافتها للفاتورة</p>
+            </div>
+
+            <div class="border-t pt-3 space-y-3">
+              <div class="flex justify-between items-center text-lg font-extrabold">
+                <span>الإجمالي الكلي:</span>
+                <span class="text-blue-600"><span id="cartTotal">0</span> ج.م</span>
+              </div>
+
+              <input id="customerName" type="text" placeholder="اسم العميل (مطلوب للحفظ) *"
+                class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+              <div class="grid grid-cols-2 gap-2">
+                <input id="customerPhone" type="text" placeholder="رقم الهاتف (اختياري)"
+                  class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none" />
+                <input id="paidAmount" type="number" placeholder="المبلغ المدفوع" oninput="updateRemaining()"
+                  class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none" />
+              </div>
+
+              <div class="flex justify-between text-xs font-bold text-gray-600 bg-gray-50 p-2 rounded-lg">
+                <span>المتبقي على العميل:</span>
+                <span id="remainingAmount" class="text-red-600">0 ج.م</span>
+              </div>
+
+              <input id="invoiceNotes" type="text" placeholder="ملاحظات إضافية (مقاس خاص، عربون...)"
+                class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none" />
+
+              <button id="saveInvoiceBtn" onclick="saveInvoice()"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow transition">
+                💾 حفظ الفاتورة باسم العميل
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. تبويب سجل الفواتير -->
+      <div id="view-invoices" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm flex flex-wrap gap-3 items-center justify-between">
+          <h3 class="font-extrabold text-lg">🧾 الفواتير المحفوظة</h3>
+          <input id="invoiceSearch" type="text" placeholder="ابحث باسم العميل أو رقم الهاتف..."
+            oninput="renderInvoices()"
+            class="w-full sm:w-72 px-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div id="invoicesList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- 3. تبويب الإعدادات والمزامنة (للمدير فقط) -->
+      <div id="view-settings" class="hidden max-w-2xl mx-auto space-y-6">
+        <!-- إعدادات المزامنة السحابية -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm space-y-4 border border-blue-100">
+          <h3 class="font-extrabold text-lg text-blue-900">☁️ المزامنة الفورية بين الأجهزة (Firebase)</h3>
+          <p class="text-sm text-gray-600 leading-relaxed">
+            الصق كود <code class="bg-gray-100 px-1.5 py-0.5 rounded text-blue-700 font-bold">firebaseConfig</code> الذي نسخته من موقع Firebase هنا ليتم ربط جميع موبايلات البيت واللابتوب فوراً:
+          </p>
+          <textarea id="firebaseConfigInput" rows="7" placeholder='const firebaseConfig = {
+  apiKey: "AIzaSyCwAunnHFk8zb4QWQIjDUJKZ7lMxsxr_qk",
+  authDomain: "website-d2b66.firebaseapp.com",
+  databaseURL: "https://website-d2b66-default-rtdb.firebaseio.com",
+  projectId: "website-d2b66",
+  storageBucket: "website-d2b66.firebasestorage.app",
+  messagingSenderId: "588964780455",
+  appId: "1:588964780455:web:a58944e91a47cb971fbe82",
+  measurementId: "G-VL3QRSNGW5"
+};
+
+};' class="w-full p-3 border border-gray-300 rounded-xl font-mono text-xs text-left" dir="ltr"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveFirebaseConfig()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold">
+              تفعيل وحفظ المزامنة السحابية
+            </button>
+            <button onclick="clearFirebaseConfig()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-bold">
+              فصل المزامنة
+            </button>
+          </div>
+        </div>
+
+        <!-- تغيير كلمات المرور -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm space-y-4">
+          <h3 class="font-extrabold text-lg">🔐 تغيير كلمات المرور</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-gray-600 mb-1">باسورد المدير (تعديل الأسعار)</label>
+              <input id="newAdminPass" type="text" class="w-full px-3 py-2 border rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-600 mb-1">باسورد البائع (عرض وفواتير فقط)</label>
+              <input id="newSellerPass" type="text" class="w-full px-3 py-2 border rounded-xl text-sm" />
+            </div>
+          </div>
+          <button onclick="savePasswords()" class="bg-slate-800 hover:bg-slate-900 text-white px-5 py-2 rounded-xl text-sm font-bold">
+            حفظ كلمات المرور
+          </button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- نافذة إضافة / تعديل منتج -->
+  <div id="productModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 id="modalTitle" class="font-extrabold text-lg">إضافة منتج جديد</h3>
+        <button onclick="closeProductModal()" class="text-gray-400 hover:text-gray-700 text-xl font-bold">✕</button>
+      </div>
+
+      <input type="hidden" id="editProductId" />
+
+      <div>
+        <label class="block text-xs font-bold mb-1">اسم المنتج والمقاس *</label>
+        <input id="prodName" type="text" placeholder="مثال: برواز خشب مودرن 30×40" class="w-full px-3 py-2 border rounded-xl text-sm" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold mb-1">القسم</label>
+          <select id="prodCategory" class="w-full px-3 py-2 border rounded-xl text-sm bg-white">
+            <option value="براويز">براويز</option>
+            <option value="تابلوهات خشب">تابلوهات خشب</option>
+            <option value="ألبومات">ألبومات</option>
+            <option value="أخرى">أخرى</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">السعر (ج.م) *</label>
+          <input id="prodPrice" type="number" placeholder="0" class="w-full px-3 py-2 border rounded-xl text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold mb-1">صورة المنتج (اختياري)</label>
+        <input id="prodImageFile" type="file" accept="image/*" onchange="handleImageUpload(event)" class="w-full text-xs border p-2 rounded-xl" />
+        <img id="prodImagePreview" class="hidden mt-2 h-28 w-full object-cover rounded-xl border" />
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="saveProduct()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-bold text-sm">
+          حفظ المنتج
+        </button>
+        <button onclick="closeProductModal()" class="px-4 py-2.5 bg-gray-100 rounded-xl font-bold text-sm">
+          إلغاء
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // الحالة الافتراضية
+    let state = {
+      products: JSON.parse(localStorage.getItem('ps_products')) || [
+        { id: '1', name: 'برواز خشب كلاسيك 20×30', category: 'براويز', price: 120, image: '' },
+        { id: '2', name: 'تابلوه خشب مودرن 40×60', category: 'تابلوهات خشب', price: 250, image: '' },
+        { id: '3', name: 'ألبوم صور جلد فاخر 100 صورة', category: 'ألبومات', price: 320, image: '' }
+      ],
+      invoices: JSON.parse(localStorage.getItem('ps_invoices')) || [],
+      passwords: JSON.parse(localStorage.getItem('ps_passwords')) || { admin: 'admin123', seller: 'sell123' }
+    };
+
+    let currentRole = null;
+    let cart = [];
+    let editingInvoiceId = null;
+    let tempImageBase64 = '';
+    let db = null;
+
+    // تهيئة Firebase إن وجد
+    function initFirebase() {
+      const savedConfig = localStorage.getItem('ps_firebase_config');
+      if (!savedConfig) return;
+      try {
+        const config = JSON.parse(savedConfig);
+        const app = initializeApp(config);
+        db = getDatabase(app);
+        document.getElementById('syncStatus').innerHTML = '<span class="text-emerald-600 font-bold">● متصل بالمزامنة السحابية</span>';
+
+        onValue(ref(db, 'photoShopData'), (snapshot) => {
+          const cloudData = snapshot.val();
+          if (cloudData) {
+            if (cloudData.products) state.products = cloudData.products;
+            if (cloudData.invoices) state.invoices = cloudData.invoices;
+            if (cloudData.passwords) state.passwords = cloudData.passwords;
+            saveLocal();
+            renderProducts();
+            renderInvoices();
+          }
+        });
+      } catch (e) {
+        console.error(e);
+        document.getElementById('syncStatus').innerHTML = '<span class="text-red-600">● خطأ في إعدادات المزامنة</span>';
+      }
+    }
+
+    function saveLocal() {
+      localStorage.setItem('ps_products', JSON.stringify(state.products));
+      localStorage.setItem('ps_invoices', JSON.stringify(state.invoices));
+      localStorage.setItem('ps_passwords', JSON.stringify(state.passwords));
+    }
+
+    function syncAll() {
+      saveLocal();
+      if (db) {
+        set(ref(db, 'photoShopData'), {
+          products: state.products,
+          invoices: state.invoices,
+          passwords: state.passwords
+        });
+      }
+    }
+
+    // تسجيل الدخول
+    window.handleLogin = function () {
+      const pass = document.getElementById('passwordInput').value.trim();
+      const err = document.getElementById('loginError');
+      if (pass === state.passwords.admin) {
+        currentRole = 'admin';
+      } else if (pass === state.passwords.seller) {
+        currentRole = 'seller';
+      } else {
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+
+      const badge = document.getElementById('roleBadge');
+      badge.textContent = currentRole === 'admin' ? 'صلاحية المدير' : 'صلاحية البائع';
+
+      document.querySelectorAll('.admin-only').forEach(el => {
+        if (currentRole === 'admin') el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+
+      document.getElementById('newAdminPass').value = state.passwords.admin;
+      document.getElementById('newSellerPass').value = state.passwords.seller;
+      const savedCfg = localStorage.getItem('ps_firebase_config');
+      if (savedCfg) document.getElementById('firebaseConfigInput').value = savedCfg;
+
+      renderProducts();
+      renderInvoices();
+    };
+
+    window.logout = function () {
+      currentRole = null;
+      document.getElementById('passwordInput').value = '';
+      document.getElementById('appScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    };
+
+    window.switchTab = function (tab) {
+      ['catalog', 'invoices', 'settings'].forEach(t => {
+        document.getElementById('view-' + t).classList.add('hidden');
+        const btn = document.getElementById('tab-' + t);
+        if (btn) {
+          btn.classList.remove('tab-active');
+          btn.classList.add('bg-gray-100', 'text-gray-700');
+        }
+      });
+      document.getElementById('view-' + tab).classList.remove('hidden');
+      const activeBtn = document.getElementById('tab-' + tab);
+      activeBtn.classList.add('tab-active');
+      activeBtn.classList.remove('bg-gray-100', 'text-gray-700');
+    };
+
+    // عرض المنتجات
+    window.renderProducts = function () {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+      const grid = document.getElementById('productsGrid');
+
+      const filtered = state.products.filter(p => {
+        const matchQ = p.name.toLowerCase().includes(q);
+        const matchC = cat === 'all' || p.category === cat;
+        return matchQ && matchC;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full text-center py-10 text-gray-400 bg-white rounded-2xl">لا توجد منتجات مطابقة</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => `
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+          <div class="h-36 bg-gray-100 flex items-center justify-center overflow-hidden">
+            ${p.image ? `<img src="${p.image}" class="w-full h-full object-cover" />` : `<span class="text-4xl">🖼️</span>`}
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between space-y-3">
+            <div>
+              <span class="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-bold">${p.category}</span>
+              <h4 class="font-bold text-gray-900 mt-1 text-sm">${p.name}</h4>
+              <p class="text-lg font-extrabold text-emerald-600 mt-1">${p.price} ج.م</p>
+            </div>
+            <div class="space-y-1.5">
+              <button onclick="addToCart('${p.id}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-xl text-xs font-bold">
+                + أضف للفاتورة
+              </button>
+              ${currentRole === 'admin' ? `
+                <div class="flex gap-1.5">
+                  <button onclick="openProductModal('${p.id}')" class="flex-1 bg-amber-50 text-amber-700 hover:bg-amber-100 py-1.5 rounded-lg text-xs font-bold">تعديل</button>
+                  <button onclick="deleteProduct('${p.id}')" class="flex-1 bg-red-50 text-red-600 hover:bg-red-100 py-1.5 rounded-lg text-xs font-bold">حذف</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    };
+
+    // ضغط الصورة
+    window.handleImageUpload = function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxW = 400;
+          const scale = maxW / img.width;
+          canvas.width = maxW;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          tempImageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+          const prev = document.getElementById('prodImagePreview');
+          prev.src = tempImageBase64;
+          prev.classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.openProductModal = function (id = null) {
+      document.getElementById('productModal').classList.remove('hidden');
+      const prev = document.getElementById('prodImagePreview');
+      document.getElementById('prodImageFile').value = '';
+      if (id) {
+        const p = state.products.find(x => x.id === id);
+        document.getElementById('modalTitle').textContent = 'تعديل المنتج';
+        document.getElementById('editProductId').value = p.id;
+        document.getElementById('prodName').value = p.name;
+        document.getElementById('prodCategory').value = p.category;
+        document.getElementById('prodPrice').value = p.price;
+        tempImageBase64 = p.image || '';
+        if (tempImageBase64) { prev.src = tempImageBase64; prev.classList.remove('hidden'); }
+        else prev.classList.add('hidden');
+      } else {
+        document.getElementById('modalTitle').textContent = 'إضافة منتج جديد';
+        document.getElementById('editProductId').value = '';
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodPrice').value = '';
+        tempImageBase64 = '';
+        prev.classList.add('hidden');
+      }
+    };
+
+    window.closeProductModal = function () {
+      document.getElementById('productModal').classList.add('hidden');
+    };
+
+    window.saveProduct = function () {
+      const id = document.getElementById('editProductId').value;
+      const name = document.getElementById('prodName').value.trim();
+      const category = document.getElementById('prodCategory').value;
+      const price = Number(document.getElementById('prodPrice').value);
+
+      if (!name || price <= 0) {
+        alert('يرجى إدخال اسم المنتج والسعر بشكل صحيح');
+        return;
+      }
+
+      if (id) {
+        const idx = state.products.findIndex(x => x.id === id);
+        state.products[idx] = { id, name, category, price, image: tempImageBase64 };
+      } else {
+        state.products.unshift({ id: Date.now().toString(), name, category, price, image: tempImageBase64 });
+      }
+
+      syncAll();
+      renderProducts();
+      closeProductModal();
+    };
+
+    window.deleteProduct = function (id) {
+      if (!confirm('هل أنت متأكد من حذف هذا المنتج؟')) return;
+      state.products = state.products.filter(x => x.id !== id);
+      syncAll();
+      renderProducts();
+    };
+
+    // السلة والفواتير
+    window.addToCart = function (id) {
+      const p = state.products.find(x => x.id === id);
+      if (!p) return;
+      const existing = cart.find(x => x.id === id);
+      if (existing) existing.qty += 1;
+      else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+      renderCart();
+    };
+
+    window.changeQty = function (id, delta) {
+      const item = cart.find(x => x.id === id);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(x => x.id !== id);
+      renderCart();
+    };
+
+    window.clearCart = function () {
+      cart = [];
+      editingInvoiceId = null;
+      document.getElementById('editingBanner').classList.add('hidden');
+      document.getElementById('cartTitle').textContent = '🛒 فاتورة جديدة';
+      document.getElementById('saveInvoiceBtn').textContent = '💾 حفظ الفاتورة باسم العميل';
+      document.getElementById('customerName').value = '';
+      document.getElementById('customerPhone').value = '';
+      document.getElementById('paidAmount').value = '';
+      document.getElementById('invoiceNotes').value = '';
+      renderCart();
+    };
+
+    window.renderCart = function () {
+      const box = document.getElementById('cartItems');
+      if (!cart.length) {
+        box.innerHTML = '<p class="text-center text-gray-400 text-sm py-6">اختر منتجات من الكتالوج لإضافتها للفاتورة</p>';
+        document.getElementById('cartTotal').textContent = '0';
+        updateRemaining();
+        return;
+      }
+
+      let total = 0;
+      box.innerHTML = cart.map(item => {
+        const sub = item.price * item.qty;
+        total += sub;
+        return `
+          <div class="flex items-center justify-between bg-gray-50 p-2 rounded-xl text-xs">
+            <div class="flex-1">
+              <p class="font-bold text-gray-800">${item.name}</p>
+              <p class="text-gray-500">${item.price} × ${item.qty} = <span class="font-bold text-blue-600">${sub} ج.م</span></p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeQty('${item.id}', -1)" class="w-6 h-6 bg-white border rounded-lg font-bold">-</button>
+              <span class="font-bold px-1">${item.qty}</span>
+              <button onclick="changeQty('${item.id}', 1)" class="w-6 h-6 bg-white border rounded-lg font-bold">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cartTotal').textContent = total;
+      updateRemaining();
+    };
+
+    window.updateRemaining = function () {
+      const total = Number(document.getElementById('cartTotal').textContent) || 0;
+      const paid = Number(document.getElementById('paidAmount').value) || 0;
+      const rem = Math.max(0, total - paid);
+      document.getElementById('remainingAmount').textContent = rem + ' ج.م';
+    };
+
+    window.saveInvoice = function () {
+      if (!cart.length) { alert('السلة فارغة!'); return; }
+      const customerName = document.getElementById('customerName').value.trim();
+      if (!customerName) { alert('يرجى كتابة اسم العميل لحفظ الفاتورة'); return; }
+
+      const total = Number(document.getElementById('cartTotal').textContent) || 0;
+      const paid = Number(document.getElementById('paidAmount').value) || 0;
+      const remaining = Math.max(0, total - paid);
+
+      const invoiceData = {
+        id: editingInvoiceId || Date.now().toString(),
+        date: new Date().toLocaleString('ar-EG'),
+        customerName,
+        customerPhone: document.getElementById('customerPhone').value.trim(),
+        notes: document.getElementById('invoiceNotes').value.trim(),
+        items: JSON.parse(JSON.stringify(cart)),
+        total,
+        paid,
+        remaining
+      };
+
+      if (editingInvoiceId) {
+        const idx = state.invoices.findIndex(x => x.id === editingInvoiceId);
+        if (idx !== -1) state.invoices[idx] = invoiceData;
+        alert('تم حفظ تعديلات الفاتورة بنجاح!');
+      } else {
+        state.invoices.unshift(invoiceData);
+        alert('تم حفظ الفاتورة باسم العميل بنجاح!');
+      }
+
+      syncAll();
+      clearCart();
+      renderInvoices();
+    };
+
+    // تعديل فاتورة محفوظة
+    window.editInvoice = function (id) {
+      const inv = state.invoices.find(x => x.id === id);
+      if (!inv) return;
+
+      editingInvoiceId = inv.id;
+      cart = JSON.parse(JSON.stringify(inv.items));
+      document.getElementById('customerName').value = inv.customerName;
+      document.getElementById('customerPhone').value = inv.customerPhone || '';
+      document.getElementById('paidAmount').value = inv.paid || 0;
+      document.getElementById('invoiceNotes').value = inv.notes || '';
+
+      document.getElementById('editingBanner').classList.remove('hidden');
+      document.getElementById('cartTitle').textContent = '✏️ تعديل فاتورة: ' + inv.customerName;
+      document.getElementById('saveInvoiceBtn').textContent = '✅ حفظ تعديلات الفاتورة';
+
+      renderCart();
+      switchTab('catalog');
+    };
+
+    window.cancelEditInvoice = function () {
+      clearCart();
+    };
+
+    window.deleteInvoice = function (id) {
+      if (!confirm('حذف هذه الفاتورة نهائياً؟')) return;
+      state.invoices = state.invoices.filter(x => x.id !== id);
+      syncAll();
+      renderInvoices();
+    };
+
+    window.copyInvoiceText = function (id) {
+      const inv = state.invoices.find(x => x.id === id);
+      if (!inv) return;
+      const lines = inv.items.map(i => `- ${i.name} (${i.qty} × ${i.price}) = ${i.qty * i.price} ج.م`).join('\n');
+      const text = `🧾 فاتورة باسم: ${inv.customerName}\n📅 التاريخ: ${inv.date}\n${lines}\n💰 الإجمالي: ${inv.total} ج.م\n✅ المدفوع: ${inv.paid} ج.م\n⏳ المتبقي: ${inv.remaining} ج.م`;
+      navigator.clipboard.writeText(text);
+      alert('تم نسخ ملخص الفاتورة لإرساله على واتساب!');
+    };
+
+    window.renderInvoices = function () {
+      document.getElementById('invoicesCount').textContent = state.invoices.length;
+      const q = document.getElementById('invoiceSearch').value.trim().toLowerCase();
+      const list = document.getElementById('invoicesList');
+
+      const filtered = state.invoices.filter(inv =>
+        inv.customerName.toLowerCase().includes(q) || (inv.customerPhone && inv.customerPhone.includes(q))
+      );
+
+      if (!filtered.length) {
+        list.innerHTML = '<div class="col-span-full text-center py-10 text-gray-400 bg-white rounded-2xl">لا توجد فواتير محفوظة</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(inv => `
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+          <div class="flex justify-between items-start border-b pb-2">
+            <div>
+              <h4 class="font-extrabold text-gray-900">👤 ${inv.customerName}</h4>
+              <p class="text-xs text-gray-500">${inv.customerPhone || 'بدون رقم'} • ${inv.date}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${inv.remaining > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}">
+              ${inv.remaining > 0 ? 'متبقي: ' + inv.remaining + ' ج.م' : 'خالص'}
+            </span>
+          </div>
+
+          <div class="text-xs space-y-1 text-gray-700">
+            ${inv.items.map(i => `<div class="flex justify-between"><span>• ${i.name} (×${i.qty})</span><span class="font-bold">${i.price * i.qty} ج.م</span></div>`).join('')}
+          </div>
+
+          ${inv.notes ? `<p class="text-xs bg-amber-50 text-amber-800 p-2 rounded-lg">📝 ${inv.notes}</p>` : ''}
+
+          <div class="pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="font-extrabold text-blue-700 text-sm">الإجمالي: ${inv.total} ج.م (مدفوع: ${inv.paid})</div>
+            <div class="flex gap-1.5">
+              <button onclick="editInvoice('${inv.id}')" class="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg font-bold">✏️ تعديل</button>
+              <button onclick="copyInvoiceText('${inv.id}')" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg font-bold">📋 نسخ</button>
+              ${currentRole === 'admin' ? `<button onclick="deleteInvoice('${inv.id}')" class="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg font-bold">حذف</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    };
+
+    // الإعدادات والمزامنة
+    window.saveFirebaseConfig = function () {
+      let raw = document.getElementById('firebaseConfigInput').value.trim();
+      if (!raw) return;
+      try {
+        // استخراج كائن JSON حتى لو تم لصق const firebaseConfig = {...};
+        const match = raw.match(/\{[\s\S]*\}/);
+        if (!match) throw new Error('صيغة غير صحيحة');
+        const obj = Function('"use strict";return (' + match[0] + ')')();
+        if (!obj.apiKey || !obj.databaseURL) throw new Error('تأكد من وجود apiKey و databaseURL');
+        localStorage.setItem('ps_firebase_config', JSON.stringify(obj));
+        alert('تم حفظ إعدادات المزامنة! سيتم إعادة تحميل الصفحة لتفعيل الاتصال.');
+        location.reload();
+      } catch (e) {
+        alert('تأكد من لصق كود firebaseConfig بشكل صحيح وكامل (يحتوي على apiKey و databaseURL).');
+      }
+    };
+
+    window.clearFirebaseConfig = function () {
+      localStorage.removeItem('ps_firebase_config');
+      alert('تم فصل المزامنة السحابية.');
+      location.reload();
+    };
+
+    window.savePasswords = function () {
+      const a = document.getElementById('newAdminPass').value.trim();
+      const s = document.getElementById('newSellerPass').value.trim();
+      if (!a || !s) { alert('لا يمكن ترك كلمة المرور فارغة'); return; }
+      state.passwords = { admin: a, seller: s };
+      syncAll();
+      alert('تم تحديث كلمات المرور بنجاح!');
+    };
+
+    initFirebase();
+  </script>
+</body>
+</html>
